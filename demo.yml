@@ -1,0 +1,35 @@
+# Save as .github/workflows/demo.yml and put demo.py at repo root.
+# Manual trigger only. Synthetic QA, no private storage or credentials.
+name: 15m example
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      max-parallel: 2
+      matrix:
+        mode: [full, half, gap, crypto]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python demo.py "${{ matrix.mode }}"
+      - name: Verify expected coverage
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          python - <<'PY'
+          import os
+          from demo import collect
+          mode = os.environ["MODE"]
+          rows, q = collect(mode)
+          assert len(rows) == dict(full=26, half=14, gap=24, crypto=96)[mode]
+          assert (q["status"] == "PARTIAL") == (mode == "gap")
+          PY
